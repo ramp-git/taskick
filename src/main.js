@@ -89,6 +89,17 @@ if (!window.React || !window.ReactDOM) {
       setTasks((currentTasks) => currentTasks.filter((item) => item.id !== id));
     }
 
+    function moveTask(task, neighbor) {
+      setTasks(current => {
+        const from = current.indexOf(task);
+        const to = current.indexOf(neighbor);
+        if (from < 0 || to < 0 || task.completed !== neighbor.completed) return current;
+        const next = [...current];
+        [next[from], next[to]] = [next[to], next[from]];
+        return next;
+      });
+    }
+
     function exportTasks() {
       const payload = JSON.stringify(tasks, null, 2);
       const blob = new Blob([payload], { type: 'application/json' });
@@ -127,8 +138,8 @@ if (!window.React || !window.ReactDOM) {
     return h('div', { className: 'shell' },
       h(AppHeader),
       h('main', { className: 'main' },
-        activeView === 'tasks' && h(TaskView, { tasks, openPanel, toggleTask, deleteTask }),
-        activeView === 'completed' && h(CompletedTaskView, { tasks, openPanel, toggleTask, deleteTask, clearCompletedTasks }),
+        activeView === 'tasks' && h(TaskView, { tasks, openPanel, moveTask, toggleTask, deleteTask }),
+        activeView === 'completed' && h(CompletedTaskView, { tasks, openPanel, moveTask, toggleTask, deleteTask, clearCompletedTasks }),
         activeView === 'settings' && h(SettingsView, { tasks, theme, setTheme, exportTasks, importTasks, clearAllTasks }),
       ),
       h(BottomMenu, { activeView, setActiveView, closePanel }),
@@ -171,8 +182,8 @@ if (!window.React || !window.ReactDOM) {
     );
   }
 
-  function TaskView({ tasks, openPanel, toggleTask, deleteTask }) {
-    const incomplete = sortTasksByCreatedAtDesc(tasks.filter((task) => !task.completed));
+  function TaskView({ tasks, openPanel, moveTask, toggleTask, deleteTask }) {
+    const incomplete = tasks.filter((task) => !task.completed);
 
     return h('section', { className: 'page-card' },
       h('div', { className: 'page-header' },
@@ -180,15 +191,15 @@ if (!window.React || !window.ReactDOM) {
           h('h2', null, '未完了タスク'),
         ),
       ),
-      h(TaskSection, { tasks: incomplete, openPanel, toggleTask, deleteTask }),
+      h(TaskSection, { tasks: incomplete, openPanel, moveTask, toggleTask, deleteTask }),
       h('div', { className: 'bottom-action' },
         h('button', { className: 'primary add-task-button', type: 'button', onClick: () => openPanel() }, 'タスク追加'),
       ),
     );
   }
 
-  function CompletedTaskView({ tasks, openPanel, toggleTask, deleteTask, clearCompletedTasks }) {
-    const completed = sortTasksByCreatedAtDesc(tasks.filter((task) => task.completed));
+  function CompletedTaskView({ tasks, openPanel, moveTask, toggleTask, deleteTask, clearCompletedTasks }) {
+    const completed = tasks.filter((task) => task.completed);
 
     return h('section', { className: 'page-card' },
       h('div', { className: 'page-header' },
@@ -196,7 +207,7 @@ if (!window.React || !window.ReactDOM) {
           h('h2', null, '完了タスク'),
         ),
       ),
-      h(TaskSection, { tasks: completed, openPanel, toggleTask, deleteTask }),
+      h(TaskSection, { tasks: completed, openPanel, moveTask, toggleTask, deleteTask }),
       h('div', { className: 'bottom-action' },
         h('button', {
           className: 'danger add-task-button clear-completed-button',
@@ -208,12 +219,15 @@ if (!window.React || !window.ReactDOM) {
     );
   }
 
-  function TaskSection({ tasks, openPanel, toggleTask, deleteTask }) {
+  function TaskSection({ tasks, openPanel, moveTask, toggleTask, deleteTask }) {
     return h('section', { className: 'task-section' },
       tasks.length === 0
         ? h('p', { className: 'empty' }, '表示するタスクはありません。')
-        : h('ul', { className: 'task-list' }, tasks.map((task) => h(TaskItem, {
+        : h('ul', { className: 'task-list' }, tasks.map((task, index) => h(TaskItem, {
             key: task.id,
+            moveTask,
+            previous: tasks[index - 1],
+            next: tasks[index + 1],
             task,
             openPanel,
             toggleTask,
@@ -222,7 +236,7 @@ if (!window.React || !window.ReactDOM) {
     );
   }
 
-  function TaskItem({ task, openPanel, toggleTask, deleteTask }) {
+  function TaskItem({ task, previous, next, openPanel, moveTask, toggleTask, deleteTask }) {
     return h('li', { className: 'task-item' },
       h('div', { className: 'task-row task-meta-row' },
         h('label', { className: 'check-label' },
@@ -253,6 +267,16 @@ if (!window.React || !window.ReactDOM) {
       ),
       h('div', { className: 'task-row task-title-row' },
         h('span', { className: `task-title ${task.completed ? 'done' : ''}` }, task.title),
+        (previous || next) && h('div', { className: 'order-controls' },
+          ...[previous, next].map((neighbor, index) => h('button', {
+            key: index,
+            type: 'button',
+            className: 'icon-action',
+            disabled: !neighbor,
+            'aria-label': task.title + (index ? 'を下へ移動' : 'を上へ移動'),
+            onClick: () => moveTask(task, neighbor),
+          }, index ? '↓' : '↑')),
+        ),
       ),
     );
   }
@@ -401,10 +425,6 @@ function loadTheme() {
   const saved = localStorage.getItem(THEME_KEY);
   if (saved === 'light' || saved === 'dark') return saved;
   return 'light';
-}
-
-function sortTasksByCreatedAtDesc(tasks) {
-  return [...tasks].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }
 
 function getStorageBytes(tasks, theme) {

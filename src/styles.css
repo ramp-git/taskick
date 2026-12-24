@@ -645,3 +645,33 @@ h3 {
     justify-content: flex-end;
   }
 }
+
+.task-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.task-title-row .task-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.order-controls {
+  display: flex;
+  gap: 4px;
+  flex: none;
+}
+
+.order-controls button {
+  color: var(--primary-strong);
+  width: 40px;
+  height: 40px;
+  touch-action: manipulation;
+}
+
+.order-controls button:disabled {
+  opacity: .3;
+  cursor: default;
+}
